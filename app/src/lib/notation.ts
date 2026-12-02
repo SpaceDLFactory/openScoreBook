@@ -48,7 +48,9 @@ export function runsScored(g: Game): Record<string, string[]> {
       const m = e.match(/(\S+) : 대주자 (\S+) \(으\)로 교체/);
       if (m) ranFor[m[2]] = m[1];
     }
-  const origin = (n: string) => { while (ranFor[n]) n = ranFor[n]; return n; };
+  // follow pinch runners back to the batter; a name met twice (a runner with the replaced player's name, or a
+  // player who came back in) ends the chain instead of looping forever
+  const origin = (n: string) => { const seen = new Set<string>(); while (ranFor[n] && !seen.has(n)) { seen.add(n); n = ranFor[n]; } return n; };
   const scored: Record<string, string[]> = {};
   for (const pa of g.pas) {
     const runs = (scored[pa.inn + (pa.top ? 't' : 'b')] ??= []);
