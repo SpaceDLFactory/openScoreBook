@@ -7,6 +7,9 @@ import type { NaverBatter, NaverLineup, NaverPitcher } from './naver/types';
 import { customFence, type Fence } from './stadiums';
 
 export type Side = 'away' | 'home';
+/** today in Korea (KST, UTC+9 all year) as YYYY-MM-DD: a game's date as it is counted where it is played, whatever
+ *  time zone the device is set to (a weekend morning game before 9 o'clock would otherwise be dated the day before) */
+export const kstDate = (now = new Date()) => new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
 export interface Player { id: string; name: string; pos: string }
 export interface Setup {
   date: string; stadium: string; awayName: string; homeName: string;

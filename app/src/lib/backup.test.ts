@@ -60,5 +60,6 @@ describe('backup file', () => {
   });
   it('names the file by date', () => {
     expect(backupName(new Date('2026-11-10T01:00:00Z'))).toBe('openscorebook-2026-11-10.json');
+    expect(backupName(new Date('2026-11-10T20:00:00Z'))).toBe('openscorebook-2026-11-11.json'); // 05:00 the next day in Korea
   });
 });

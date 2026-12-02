@@ -1,6 +1,7 @@
 // Backup file: every scored event of this browser as JSON, and reading one back. The made-up sample game is left
 // out: each browser seeds its own copy with its own event ids, so merging two copies would double it.
 import type { GameEvent } from './events';
+import { kstDate } from './manual';
 
 const APP = 'openScoreBook', SAMPLE = 'm-sample';
 
@@ -85,7 +86,7 @@ function isEdit(x: Record<string, unknown>): boolean {
   }
 }
 
-export const backupName = (now = new Date()) => `openscorebook-${now.toISOString().slice(0, 10)}.json`;
+export const backupName = (now = new Date()) => `openscorebook-${kstDate(now)}.json`;
 
 /** The events of a backup file, in log order. Throws with a message for the user when it isn't one. */
 export function readBackup(text: string): GameEvent[] {

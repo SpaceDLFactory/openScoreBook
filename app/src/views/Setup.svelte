@@ -1,7 +1,7 @@
 <script lang="ts">
   // New manually scored game: teams, park, batting orders and starting pitchers.
   import type { Player, Setup } from '../lib/manual';
-  import { POS_NAME } from '../lib/manual';
+  import { POS_NAME, kstDate } from '../lib/manual';
   import { LEAGUES, LISTED, PARKS, customFence, fenceOk, type Park } from '../lib/stadiums';
   import { FH, FW, HX, HY, fieldOf } from '../lib/field';
   import type { Roster } from '../lib/rosters';
@@ -10,7 +10,7 @@
   const teams = $derived(Object.values(rosters).sort((a, b) => b.date.localeCompare(a.date)).map((r) => r.team));
   const POSITIONS = [...POS_NAME.slice(1), '지명타자', '추가타자'];
   const COUNTS = [9, 10, 11, 12, 13, 14, 15];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = kstDate();
   let date = $state(today), stadium = $state('대구'), awayName = $state(''), homeName = $state('');
   const blank = () => Array.from({ length: 9 }, () => ({ name: '', pos: '' }));
   /** extra hitters (some amateur leagues bat 10 or more) */

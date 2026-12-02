@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { derive, deriveSteps, loadEngine } from './engine';
 import sample from './sample-game.json';
-import { baseClash, defaultAdvances, engineEvents, manualGame, resolve, resultText, type ManualEvent, type Player, type Setup } from './manual';
+import { baseClash, defaultAdvances, engineEvents, kstDate, manualGame, resolve, resultText, type ManualEvent, type Player, type Setup } from './manual';
 import type { Spot } from './engine';
 import { buildGame, type Game, type Play } from './naver/parse';
 import type { NaverInning } from './naver/types';
@@ -332,4 +332,12 @@ describe.skipIf(!ids.length)('fetched games re-entered as manual scoring', () =>
       expect(er(m)).toEqual(Object.fromEntries(Object.entries(er(g)).map(([k, v]) => [k, v + (miss[k] ?? 0)])));
     });
   }
+});
+
+describe('kstDate', () => {
+  it("dates by Korea's day, not the device's or UTC's", () => {
+    expect(kstDate(new Date('2026-12-02T14:59:00Z'))).toBe('2026-12-02'); // 23:59 KST
+    expect(kstDate(new Date('2026-12-02T15:00:00Z'))).toBe('2026-12-03'); // 00:00 KST
+    expect(kstDate(new Date('2026-12-02T23:30:00Z'))).toBe('2026-12-03'); // 08:30 KST: a morning game, still Dec 2 in UTC
+  });
 });
