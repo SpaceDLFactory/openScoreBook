@@ -5,7 +5,7 @@
   import { caughtByResult, legacyLandings } from './lib/landings';
   import { eventsFromLegacy, foldLandings, landingsIn, newId, type GameEvent, type LandingEvent } from './lib/events';
   import * as store from './lib/store';
-  import { backupName, backupText, readBackup } from './lib/backup';
+  import { backupName, backupText, planRestore, readBackup } from './lib/backup';
   import { isManualId, isSharedId, isView, type View } from './lib/views';
   import { engineEvents, manualGame, resolve, undoOf, type ManualEvent, type Now, type Setup as GameSetup } from './lib/manual';
   import { deriveSteps } from './lib/engine';
@@ -368,18 +368,22 @@
     info = null; notice = null;
     try {
       const events = readBackup(await file.text());
-      // replay every game that would change, with what this browser has of it, before storing anything
-      const fresh = await store.missing(events);
-      for (const id of new Set(fresh.filter((x) => isManualId(x.gameId)).map((x) => x.gameId))) {
-        const all = [...(await store.gameEvents(id)), ...fresh.filter((x) => x.gameId === id)];
+      await store.flushPending();
+      const local = new Map<string, GameEvent[]>();
+      for (const id of new Set(events.map((x) => x.gameId))) local.set(id, await store.gameEvents(id));
+      const { add, copies } = planRestore(events, local);
+      // replay every game that would change, as it would be, before storing anything
+      for (const id of new Set(add.filter((x) => isManualId(x.gameId)).map((x) => x.gameId))) {
+        const all = [...(local.get(id) ?? []), ...add.filter((x) => x.gameId === id)];
         try { await manualFrom(id, all); } catch { throw new Error('백업 파일의 경기 기록이 손상됐어요.'); }
       }
-      const added = await store.importEvents(events);
+      const added = await store.importEvents(add);
       games = await listed();
       // show what came in: the newest restored game, or the game that got new edits
       const id = (added.findLast((x) => x.kind === 'm.setup') ?? added.at(-1))?.gameId;
       if (id) await openGame(id);
-      info = added.length ? `기록 ${added.length}개를 가져왔어요.` : '새로 가져올 기록이 없어요.';
+      info = added.length ? `기록 ${added.length}개를 가져왔어요.` + (copies.length ? ` 이 브라우저와 다르게 이어진 경기 ${copies.length}개는 합치지 않고 복원본으로 따로 저장했어요.` : '')
+        : '새로 가져올 기록이 없어요.';
     } catch (err) { notice = `복원 실패: ${(err as Error).message}`; }
     scrollTo(0, 0);
   }

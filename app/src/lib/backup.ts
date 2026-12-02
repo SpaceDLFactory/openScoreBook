@@ -1,7 +1,8 @@
 // Backup file: every scored event of this browser as JSON, and reading one back. The made-up sample game is left
 // out: each browser seeds its own copy with its own event ids, so merging two copies would double it.
-import type { GameEvent } from './events';
+import { newId, type GameEvent } from './events';
 import { kstDate } from './manual';
+import { isManualId } from './views';
 
 const APP = 'openScoreBook', SAMPLE = 'm-sample';
 
@@ -84,6 +85,27 @@ function isEdit(x: Record<string, unknown>): boolean {
     case 'm.undo': return true;
     default: return false;
   }
+}
+
+/** What restoring a backup adds, game by game. A game this browser doesn't have, or has the start of, gets the
+ *  backup's events after its own. A manually scored game that went on differently here and in the backup (scored on
+ *  two devices, or corrected with an undo on one of them) is not joined: an undo takes back the edit before it, so in
+ *  a joined log it could take back the other device's edit. The backup's version comes in as a game of its own, with
+ *  new ids (copies: [the game's id, the copy's id]). Relay games hold landings only, which join safely. */
+export function planRestore(backup: GameEvent[], local: Map<string, GameEvent[]>, copyId = () => `m-restored-${newId()}`) {
+  const add: GameEvent[] = [], copies: [string, string][] = [];
+  const byGame = new Map<string, GameEvent[]>();
+  for (const e of backup) (byGame.get(e.gameId) ?? byGame.set(e.gameId, []).get(e.gameId)!).push(e);
+  for (const [id, theirs] of byGame) {
+    const ours = local.get(id) ?? [], have = new Set(ours.map((e) => e.id));
+    const fresh = theirs.filter((e) => !have.has(e.id));
+    if (!fresh.length) continue;
+    if (!isManualId(id) || ours.every((e, i) => theirs[i]?.id === e.id)) { add.push(...fresh); continue; }
+    const copy = copyId();
+    copies.push([id, copy]);
+    add.push(...theirs.map(({ seq: _, ...e }) => ({ ...e, id: newId(), gameId: copy }) as GameEvent));
+  }
+  return { add, copies };
 }
 
 export const backupName = (now = new Date()) => `openscorebook-${kstDate(now)}.json`;

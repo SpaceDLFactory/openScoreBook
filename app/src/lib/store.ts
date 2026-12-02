@@ -39,13 +39,6 @@ export async function allEvents(): Promise<GameEvent[]> {
   return all.sort((a, b) => a.seq! - b.seq!);
 }
 
-/** The events this browser doesn't have yet (matched by id). */
-export async function missing(events: GameEvent[]): Promise<GameEvent[]> {
-  await flushPending();
-  const have = new Set((await allEvents()).map((e) => e.id));
-  return events.filter((e) => !have.has(e.id) && have.add(e.id));
-}
-
 /** Store the events this browser doesn't have yet, in the given order; returns those. Runs after queued edits, and
  *  checks and adds in one transaction, so a second restore (or another tab) can't add an event twice. */
 export function importEvents(events: GameEvent[]): Promise<GameEvent[]> {

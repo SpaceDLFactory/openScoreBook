@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupName, backupText, readBackup } from './backup';
+import { backupName, backupText, planRestore, readBackup } from './backup';
 import type { GameEvent } from './events';
 
 const ev = (gameId: string, id: string, seq: number): GameEvent => ({ kind: 'm.pitch', call: 'B', id, gameId, at: 1, seq } as GameEvent);
@@ -61,5 +61,31 @@ describe('backup file', () => {
   it('names the file by date', () => {
     expect(backupName(new Date('2026-11-10T01:00:00Z'))).toBe('openscorebook-2026-11-10.json');
     expect(backupName(new Date('2026-11-10T20:00:00Z'))).toBe('openscorebook-2026-11-11.json'); // 05:00 the next day in Korea
+  });
+});
+
+describe('restoring into a browser that has some of it', () => {
+  const g = (gameId: string, ids: string[]) => ids.map((id) => ev(gameId, id, 0));
+  const ids = (l: GameEvent[]) => l.map((e) => e.id);
+  const plan = (backup: GameEvent[], local: [string, GameEvent[]][]) => planRestore(backup, new Map(local), () => 'm-restored-1');
+  it('adds a game it does not have, and the rest of one it has the start of', () => {
+    expect(ids(plan(g('m-a', ['s', 'p1']), []).add)).toEqual(['s', 'p1']);
+    expect(ids(plan(g('m-a', ['s', 'p1', 'p2']), [['m-a', g('m-a', ['s', 'p1'])]]).add)).toEqual(['p2']);
+  });
+  it('adds nothing when this browser is as far or further', () => {
+    expect(plan(g('m-a', ['s', 'p1']), [['m-a', g('m-a', ['s', 'p1', 'p2'])]])).toEqual({ add: [], copies: [] });
+  });
+  it('keeps a game that went on differently on two devices apart, as a copy with new ids (review I-M3)', () => {
+    // phone: setup, single, ground out. PC (the backup): setup, single, undo, fly out.
+    const pc = g('m-a', ['s', 'p1', 'u', 'pf']);
+    const { add, copies } = plan(pc, [['m-a', g('m-a', ['s', 'p1', 'ph'])]]);
+    expect(copies).toEqual([['m-a', 'm-restored-1']]);
+    expect(add).toHaveLength(4);
+    expect(add.every((e) => e.gameId === 'm-restored-1' && !['s', 'p1', 'u', 'pf'].includes(e.id) && e.seq === undefined)).toBe(true);
+    expect(add.map((e) => e.kind)).toEqual(pc.map((e) => e.kind));
+  });
+  it('still joins a relay game, which holds landings only', () => {
+    const land = (id: string) => ({ kind: 'landing.clear', pa: 1, id, gameId: '20260405OBLG02026', at: 1 }) as GameEvent;
+    expect(ids(plan([land('a'), land('b')], [['20260405OBLG02026', [land('a'), land('c')]]]).add)).toEqual(['b']);
   });
 });
