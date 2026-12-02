@@ -52,6 +52,15 @@ export function resolve(events: readonly ManualEvent[]): ManualEvent[] {
   return out;
 }
 
+/** Taking back the latest edit: an m.undo, two for an automatic walk or strikeout (it goes back with the pitch that
+ *  made it); null when there is nothing to take back. result: it takes back a PA's result - the caller clears that
+ *  PA's landing, which a result entered again for the same PA number must not inherit. */
+export function undoOf(edits: readonly ManualEvent[]): { undo: ManualEvent[]; result: boolean } | null {
+  const last = resolve(edits).at(-1);
+  if (!last || last.kind === 'm.setup') return null;
+  return { undo: last.kind === 'm.pa' && last.auto ? [{ kind: 'm.undo' }, { kind: 'm.undo' }] : [{ kind: 'm.undo' }], result: last.kind === 'm.pa' };
+}
+
 /** Naver-style PA result text, e.g. "유격수 땅볼 아웃 (유격수->1루수 송구아웃)". */
 export function resultText(r: PaResultType, fielders: number[], line = false, ibb = false): string {
   const p = POS_NAME[fielders[0]] ?? '';

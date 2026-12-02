@@ -43,7 +43,7 @@ export async function readShareEvents(data: unknown): Promise<{ events: GameEven
     replay = manualGame('m-share', edits, await deriveSteps(ee.config, ee.events));
   } catch { throw new Error('공유 기록을 다시 계산하지 못했어요.'); }
   if (replay.now.issues.length) throw new Error(`공유 기록이 맞지 않아요: ${replay.now.issues.join(' · ')}`);
-  // a landing belongs to a PA of this game
-  if (events.some((e) => e.kind.startsWith('landing.') && (e as unknown as { pa: number }).pa > replay.game.pas.length)) throw new Error('공유 기록이 손상됐어요.');
-  return { events: anonymous(events), summary: summaryOf(replay.game, replay.now) };
+  // a landing of a PA the game no longer has (an undo took it back before undo cleared landings) is left out
+  const kept = events.filter((e) => !(e.kind.startsWith('landing.') && (e as unknown as { pa: number }).pa > replay.game.pas.length));
+  return { events: anonymous(kept), summary: summaryOf(replay.game, replay.now) };
 }

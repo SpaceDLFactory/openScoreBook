@@ -52,6 +52,14 @@ export function foldLandings(events: readonly GameEvent[]): Landings {
   return out;
 }
 
+/** The landings of PAs the game has. One left from a PA an undo took back (recorded before undo cleared them) is
+ *  left out rather than drawn as a ball nobody hit. */
+export function landingsIn(l: Landings, pas: number): Landings {
+  const out: Landings = Object.create(null);
+  for (const k in l) if (+k <= pas) out[+k] = l[+k];
+  return out;
+}
+
 /** Events that rebuild landings recorded before the log existed (localStorage, one record per PA). */
 export function eventsFromLegacy(gameId: string, legacy: Landings): GameEvent[] {
   const out: GameEvent[] = [];

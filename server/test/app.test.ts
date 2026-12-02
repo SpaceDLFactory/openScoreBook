@@ -56,10 +56,14 @@ describe('share server', () => {
     expect(await bad(shareRequest(events.slice(1)))).toEqual([400, '경기 설정이 없어요.']);
     const raw = (evs: GameEvent[]) => ({ app: 'openScoreBook', kind: 'share', version: 1, events: evs });
     expect(await bad(raw([...events, { ...events[5], id: 'x', gameId: 'm-other' }]))).toEqual([400, '경기 하나만 공유할 수 있어요.']);
-    // a landing pointing at an object property instead of a PA, or past the game's last PA
+    // a landing pointing at an object property instead of a PA
     const land = (pa: unknown) => raw([...events, { id: 'l', gameId: 'm-sample', at: 1, kind: 'landing.res', pa, res: '1B', manual: true } as unknown as GameEvent]);
     expect(await bad(land('__proto__'))).toEqual([400, '공유 기록이 손상됐어요.']);
-    expect(await bad(land(9999))).toEqual([400, '공유 기록이 손상됐어요.']);
+    // one past the game's last PA (left by an undo before undo cleared landings) is dropped, not refused
+    const past = await post(app, land(9999));
+    expect(past.status).toBe(201);
+    const stored = await (await app.request(`/api/share/${((await past.json()) as { id: string }).id}`)).json() as { events: GameEvent[] };
+    expect(stored.events).toHaveLength(events.length);
     expect(await bad(raw(events.map((e, i) => (i === 3 ? { ...e, stuff: 'x'.repeat(201) } : e))))).toEqual([400, '공유 기록이 손상됐어요.']);
     // a runner sent to a base someone already holds: the engine drops him
     const clash = [...events, { id: 'c', gameId: 'm-sample', at: 999, kind: 'm.runners', play: 'ETC', advances: [{ from: 'First', to: 'Second' }] } as unknown as GameEvent];

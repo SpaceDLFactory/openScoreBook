@@ -3,11 +3,11 @@
   import type { Game, ResClass } from './lib/naver/parse';
   import type { NaverGameMeta } from './lib/naver/types';
   import { caughtByResult, legacyLandings } from './lib/landings';
-  import { eventsFromLegacy, foldLandings, newId, type GameEvent, type LandingEvent } from './lib/events';
+  import { eventsFromLegacy, foldLandings, landingsIn, newId, type GameEvent, type LandingEvent } from './lib/events';
   import * as store from './lib/store';
   import { backupName, backupText, readBackup } from './lib/backup';
   import { isManualId, isSharedId, isView, type View } from './lib/views';
-  import { engineEvents, manualGame, resolve, type ManualEvent, type Now, type Setup as GameSetup } from './lib/manual';
+  import { engineEvents, manualGame, resolve, undoOf, type ManualEvent, type Now, type Setup as GameSetup } from './lib/manual';
   import { deriveSteps } from './lib/engine';
   import { savedParks, type Park } from './lib/stadiums';
   import Tabs from './components/Tabs.svelte';
@@ -36,7 +36,7 @@
   let games = $state<NaverGameMeta[]>([]);
   let game = $state<Game | null>(null);
   let events = $state<GameEvent[]>([]);
-  const landings = $derived(foldLandings(events));
+  const landings = $derived(landingsIn(foldLandings(events), game?.pas.length ?? 0));
   let saveError = $state<string | null>(null);
   let notice = $state<string | null>(null);
   let now = $state<Now | null>(null); // manual games: the situation for the input screen
@@ -199,11 +199,11 @@
     now = m.now; game = m.game; idx = Math.max(0, m.game.pas.length - 1);
   }
   function undoManual() {
-    const edits = resolve(events.filter((e) => e.kind.startsWith('m.')) as unknown as ManualEvent[]);
-    const last = edits.at(-1);
-    if (!last || last.kind === 'm.setup') return;
-    // an automatic walk/strikeout goes back together with the pitch that made it
-    recordManual(last.kind === 'm.pa' && last.auto ? [{ kind: 'm.undo' }, { kind: 'm.undo' }] : [{ kind: 'm.undo' }]);
+    const u = undoOf(events.filter((e) => e.kind.startsWith('m.')) as unknown as ManualEvent[]);
+    if (!u || !game) return;
+    const n = game.pas.length; // the PA the latest result finished (the next one opens with its first pitch)
+    recordManual(u.undo);
+    if (u.result && landings[n]) record({ kind: 'landing.clear', pa: n });
   }
 
   function go(i: number) { if (game) idx = Math.max(0, Math.min(game.pas.length - 1, i)); }

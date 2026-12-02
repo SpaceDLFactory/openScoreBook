@@ -5,12 +5,13 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { derive, deriveSteps, loadEngine } from './engine';
 import sample from './sample-game.json';
-import { baseClash, defaultAdvances, engineEvents, kstDate, manualGame, resolve, resultText, type ManualEvent, type Player, type Setup } from './manual';
+import { baseClash, defaultAdvances, engineEvents, kstDate, manualGame, resolve, resultText, undoOf, type ManualEvent, type Player, type Setup } from './manual';
 import type { Spot } from './engine';
 import { buildGame, type Game, type Play } from './naver/parse';
 import type { NaverInning } from './naver/types';
 import { compareBox, compareRuns, engineResult, playAdvances, toEngine } from './naver/toEngine';
 import { notation } from './notation';
+import { foldLandings, landingsIn, type GameEvent } from './events';
 
 beforeAll(async () => { await loadEngine(readFileSync(join(__dirname, '../engine/engine_bg.wasm'))); });
 
@@ -345,5 +346,38 @@ describe('kstDate', () => {
     expect(kstDate(new Date('2026-12-02T14:59:00Z'))).toBe('2026-12-02'); // 23:59 KST
     expect(kstDate(new Date('2026-12-02T15:00:00Z'))).toBe('2026-12-03'); // 00:00 KST
     expect(kstDate(new Date('2026-12-02T23:30:00Z'))).toBe('2026-12-03'); // 08:30 KST: a morning game, still Dec 2 in UTC
+  });
+});
+
+const S0: ManualEvent = { kind: 'm.setup', setup };
+describe('undo and landings', () => {
+  // the app's undo (App.svelte undoManual): the m.undo edits, and a landing.clear when a PA's result goes back
+  const withIds = (list: object[]) => list.map((e, i) => ({ ...e, id: `e${i}`, gameId: 'm-u', at: i }) as GameEvent);
+  const undo = async (evs: GameEvent[]) => {
+    const edits = evs.filter((e) => e.kind.startsWith('m.')) as unknown as ManualEvent[];
+    const { game } = await build(resolve(edits));
+    const u = undoOf(edits)!, n = game.pas.length;
+    return [...u.undo, ...(u.result && foldLandings(evs)[n] ? [{ kind: 'landing.clear', pa: n }] : [])];
+  };
+  it('takes the landing of a PA whose result goes back, so a result entered again does not inherit it', async () => {
+    let evs = withIds([S0, p('H'), pa('FlyOut', [false, false, false], [8]), { kind: 'landing.set', pa: 1, x: 0.5, y: 0.3, res: 'F', inn: 1, batter: 'A1', result: '중견수 플라이 아웃' }]);
+    expect((await build(resolve(evs.filter((e) => e.kind.startsWith('m.')) as unknown as ManualEvent[]))).game.pas).toHaveLength(1);
+    evs = withIds([...evs, ...(await undo(evs))]);
+    expect(evs.at(-1)!.kind).toBe('landing.clear');
+    evs = withIds([...evs, pa('Strikeout', [false, false, false])]);
+    const { game } = await build(resolve(evs.filter((e) => e.kind.startsWith('m.')) as unknown as ManualEvent[]));
+    expect(game.pas[0].result).toContain('삼진');
+    expect(landingsIn(foldLandings(evs), game.pas.length)).toEqual({});
+  });
+  it('takes back an automatic strikeout with its pitch, and nothing for a pitch alone', async () => {
+    const auto = withIds([S0, p('S'), p('S'), p('S'), { ...pa('Strikeout', [false, false, false]), auto: true }]);
+    expect(undoOf(auto as unknown as ManualEvent[])).toEqual({ undo: [{ kind: 'm.undo' }, { kind: 'm.undo' }], result: true });
+    expect(undoOf([S0, p('B')])).toEqual({ undo: [{ kind: 'm.undo' }], result: false });
+    expect(undoOf([S0])).toBeNull();
+  });
+  it('leaves out landings of PAs the game no longer has', () => {
+    const l = foldLandings(withIds([{ kind: 'landing.set', pa: 1, x: 0, y: 0, res: null, inn: 1, batter: 'a', result: null },
+      { kind: 'landing.set', pa: 3, x: 0, y: 0, res: null, inn: 1, batter: 'b', result: null }]));
+    expect(Object.keys(landingsIn(l, 2))).toEqual(['1']);
   });
 });
