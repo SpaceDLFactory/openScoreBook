@@ -1,5 +1,4 @@
 // Outfield fence data per KBO park, keyed by Naver's stadium name, and the geometry used to draw it.
-import listed from './parks.json';
 
 export type FenceSrc = 'ok' | 'sat' | 'comm' | 'est';
 export interface Fence {
@@ -77,18 +76,11 @@ export function savedParks(setups: { stadium: string; fence?: (number | null)[] 
   return [...out.values()];
 }
 
-// Parks of other leagues (tools/parks/build_parks.py: MLB and the minors from the MLB Stats API, NPB's twelve home
-// parks from their published figures). Five distances, the wall between them interpolated (MLB: Statcast-measured
-// lines and center); an MLB park whose wall was measured on aerial imagery and checked also has a 1-degree profile.
-export type League = 'KBO' | 'NPB' | 'MLB' | 'AAA' | 'AA' | 'A+' | 'A';
-export const LEAGUES: [League, string][] = [['KBO', 'KBO'], ['NPB', 'NPB'], ['MLB', 'MLB'], ['AAA', '트리플A'], ['AA', '더블A'], ['A+', '하이싱글A'], ['A', '싱글A']];
-export interface ListedPark { name: string; league: League; teams: string[]; fence: Fence }
+// The parks to pick from: KBO's nine. Parks of other leagues (tools/parks/) are left out of the list for now; a game
+// set up at one before keeps the park's fence it stored (setup.park), so it still draws as it did.
+export interface ListedPark { name: string; teams: string[]; fence: Fence }
 /** KBO teams of the parks above, for the picker */
 const KBO_TEAMS: Record<string, string[]> = { 잠실: ['LG', '두산'], 문학: ['SSG'], 수원: ['KT'], 사직: ['롯데'], 창원: ['NC'], 대전: ['한화'], 광주: ['KIA'], 대구: ['삼성'], 고척: ['키움'] };
-export const PARKS: ListedPark[] = [
-  ...Object.entries(STADIUMS).map(([name, fence]) => ({ name, league: 'KBO' as League, teams: KBO_TEAMS[name] ?? [], fence })),
-  ...(listed.parks as { name: string; league: League; teams: string[]; f: (number | null)[]; src: FenceSrc[]; p?: number[] }[])
-    .map((p) => ({ name: p.name, league: p.league, teams: p.teams, fence: { f: p.f, src: p.src, ...(p.p && { p: p.p }) } })),
-];
+export const PARKS: ListedPark[] = Object.entries(STADIUMS).map(([name, fence]) => ({ name, teams: KBO_TEAMS[name] ?? [], fence }));
 /** every listed park by name */
 export const LISTED: Record<string, Fence> = Object.fromEntries(PARKS.map((p) => [p.name, p.fence]));

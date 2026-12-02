@@ -77,47 +77,18 @@ describe('field scale', () => {
   });
 });
 
-describe('parks of other leagues', () => {
-  it('lists each league\'s parks under one name each', async () => {
-    const { PARKS, LISTED, LEAGUES } = await import('./stadiums');
-    const count = Object.fromEntries(LEAGUES.map(([lg]) => [lg, PARKS.filter((p) => p.league === lg).length]));
-    expect(count).toEqual({ KBO: 9, NPB: 12, MLB: 30, AAA: 29, AA: 30, 'A+': 29, A: 29 });
-    expect(new Set(PARKS.map((p) => p.name)).size).toBe(PARKS.length);
+describe('listed parks', () => {
+  it("lists KBO's nine parks, one name each, with their teams", async () => {
+    const { PARKS, LISTED } = await import('./stadiums');
+    expect(PARKS.map((p) => p.name).sort()).toEqual(['고척', '광주', '대구', '대전', '문학', '사직', '수원', '잠실', '창원'].sort());
     expect(Object.keys(LISTED)).toHaveLength(PARKS.length);
+    expect(PARKS.find((p) => p.name === '잠실')!.teams).toEqual(['LG', '두산']);
   });
 
-  it('has plausible walls everywhere: lines and center known, center deepest or near it', async () => {
-    const { PARKS } = await import('./stadiums');
-    for (const p of PARKS) {
-      const [lf, , cf, , rf] = p.fence.f as number[];
-      for (const v of [lf, cf, rf]) expect(v, p.name).toBeGreaterThan(75);
-      expect(cf, p.name).toBeGreaterThanOrEqual(Math.max(lf, rf));
-      expect(fenceDist(p.fence, 0), p.name).toBeCloseTo(cf, 0);
-    }
-  });
-
-  it('draws only the MLB parks whose wall was measured on imagery as an outline, meeting their labels', async () => {
-    const { PARKS } = await import('./stadiums');
-    const traced = PARKS.filter((p) => p.fence.p && p.league !== 'KBO'); // KBO outlines come from aerial imagery
-    expect(traced.filter((p) => p.league !== 'MLB')).toEqual([]);
-    // Angel Stadium on NAIP imagery, Nationals Park on DC's 0.1 m orthophotos (three flights); no other wall is validated yet
-    expect(traced.map((p) => p.name).sort()).toEqual(['Angel Stadium', 'Nationals Park']);
-    for (const p of traced) {
-      expect(p.fence.p, p.name).toHaveLength(91);
-      for (const [i, a] of [[0, -45], [2, 0], [4, 45]] as const) expect(fenceDist(p.fence, a), p.name).toBeCloseTo(p.fence.f[i]!, 0);
-      // a wall, not noise: no jump of more than 4 m between neighbouring degrees
-      expect(Math.max(...p.fence.p!.slice(1).map((v, i) => Math.abs(v - p.fence.p![i]))), p.name).toBeLessThan(4);
-    }
-  });
-
-  it('finds a listed park by name', async () => {
-    const { fenceFor } = await import('./stadiums');
-    expect(fenceFor('Fenway Park').f[0]).toBeCloseTo(94.0, 1); // the Green Monster line as Statcast measures it (310 ft posted)
-    expect(fenceFor('Fenway Park').f[2]).toBeCloseTo(118.4, 1); // straightaway center, not the 420 ft triangle
-    // measured on the photo: lines and center within 1.5 m of the posted 336/402/335 ft
-    const nats = fenceFor('Nationals Park');
-    for (const [a, ft] of [[-45, 336], [0, 402], [45, 335]] as const) expect(Math.abs(fenceDist(nats, a) - ft * 0.3048)).toBeLessThan(1.5);
-    expect(fenceFor('도쿄돔').f).toEqual([100, 110, 122, 110, 100]);
+  it('finds a listed park by name; parks of other leagues are no longer listed', async () => {
+    const { fenceFor, STADIUMS } = await import('./stadiums');
+    expect(fenceFor('잠실')).toBe(STADIUMS.잠실);
+    expect(fenceFor('Fenway Park')).toBe(fenceFor(null));
     expect(fenceFor('없는 구장')).toBe(fenceFor(null));
   });
 });

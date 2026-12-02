@@ -2,7 +2,7 @@
   // New manually scored game: teams, park, batting orders and starting pitchers.
   import type { Player, Setup } from '../lib/manual';
   import { POS_NAME, kstDate } from '../lib/manual';
-  import { LEAGUES, LISTED, PARKS, customFence, fenceOk, type Park } from '../lib/stadiums';
+  import { LISTED, PARKS, customFence, fenceOk, type Park } from '../lib/stadiums';
   import { FH, FW, HX, HY, fieldOf } from '../lib/field';
   import type { Roster } from '../lib/rosters';
   /** rosters: teams seen in earlier games, for names to pick and last lineups to reuse */
@@ -62,9 +62,7 @@
   <label>날짜 <input type="date" bind:value={date} /></label>
   <label>구장 <select id="stadium" bind:value={stadium}>
     {#if parks.length}<optgroup label="직접 만든 구장">{#each parks as p (p.name)}<option value={p.name}>{p.name}</option>{/each}</optgroup>{/if}
-    {#each LEAGUES as [lg, label] (lg)}
-      <optgroup label={label}>{#each PARKS.filter((p) => p.league === lg) as p (p.name)}<option value={p.name}>{p.name}{p.teams.length ? ` · ${p.teams.join(', ')}` : ''}</option>{/each}</optgroup>
-    {/each}
+    <optgroup label="KBO">{#each PARKS as p (p.name)}<option value={p.name}>{p.name}{p.teams.length ? ` · ${p.teams.join(', ')}` : ''}</option>{/each}</optgroup>
     <optgroup label="그 밖"><option value="">기타</option><option value={NEW_PARK}>직접 입력</option></optgroup>
   </select></label>
   {#if isNew}

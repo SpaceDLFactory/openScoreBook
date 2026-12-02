@@ -46,6 +46,12 @@ describe('manual scoring', () => {
     expect(custom.game.fence?.f).toEqual([70, null, 90, null, 72]);
     expect((await build([{ kind: 'm.setup', setup }])).game.fence).toBeUndefined();
   });
+  it('still draws a game set up at a park no longer listed (another league) from the fence it stored', async () => {
+    const park = { f: [102.7, 113.7, 123.2, 111.8, 101.7], src: ['ok', 'sat', 'ok', 'sat', 'ok'] as const, p: Array.from({ length: 91 }, () => 110) };
+    const { game } = await build([{ kind: 'm.setup', setup: { ...setup, stadium: 'Nationals Park', park: { ...park, src: [...park.src] } } }]);
+    expect(game.stadium).toBe('Nationals Park');
+    expect(game.fence).toEqual({ ...park, src: [...park.src] });
+  });
   it('bats extra hitters: a 10-man order turns over after the 10th, and box, sheet rows and engine check agree', async () => {
     const ten: Player[] = [...team('A'), { id: 'A10', name: 'A10', pos: '추가타자' }];
     const { game, now } = await build([
